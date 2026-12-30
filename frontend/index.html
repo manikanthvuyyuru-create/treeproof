@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TreeProof — Track Your Trees. Prove Their Growth.</title>
+  <meta name="description" content="Register, monitor and maintain planted trees with a transparent digital plantation monitoring platform.">
+  <meta name="theme-color" content="#176B3A">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-layout="public">
+  <header class="public-nav">
+    <div class="public-nav-inner">
+      <a href="index.html" class="brand">
+        <svg width="32" height="32" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#176B3A"/><path d="M20 7L30 19H25L31 27H22V33H18V27H9L15 19H10L20 7Z" fill="#A3D977"/></svg>
+        TreeProof
+      </a>
+      <button class="hamburger" id="pub-menu-btn" aria-label="Toggle menu" style="display:none">☰</button>
+      <nav class="public-links" id="pub-links" aria-label="Public navigation">
+        <a href="#home">Home</a>
+        <a href="#about">About</a>
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#projects">Public Projects</a>
+        <a href="#contact">Contact</a>
+        <a href="login.html" class="btn btn-sm">Login</a>
+        <a href="register.html" class="btn btn-primary btn-sm">Register</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero" id="home">
+    <div class="hero-inner">
+      <div>
+        <div style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(163,217,119,.18);color:#A3D977;font-weight:600;font-size:13px;margin-bottom:16px">Tree Plantation &amp; Survival Monitoring System</div>
+        <h1>Plant Trees. Track Growth. Make Every Tree Count.</h1>
+        <p class="lead">Register, monitor and maintain planted trees with a transparent digital plantation monitoring platform.</p>
+        <div class="hero-buttons">
+          <a href="register.html" class="btn btn-lg" style="background:#A3D977;color:#0F3D21;font-weight:700">Get Started</a>
+          <a href="#projects" class="btn btn-lg btn-outline">Explore Projects</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <h3 style="color:#A3D977">Beyond counting saplings</h3>
+        <ul>
+          <li><strong>Unique Tree IDs</strong> — every tree gets a traceable identity (TP-YYYY-000001).</li>
+          <li><strong>Full lifecycle history</strong> — inspections, measurements, photos and care tasks.</li>
+          <li><strong>Honest survival metrics</strong> — original trees separated from replacements and unconfirmed records.</li>
+          <li><strong>Built for field teams</strong> — caretakers, inspectors, schools, NGOs and organizations.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="about">
+    <h2 class="section-title">Plantation accountability, from day one onward</h2>
+    <p class="section-sub">Millions of saplings are planted every year — far fewer are monitored afterward. TreeProof focuses on what happens <em>after</em> plantation day: survival, growth, maintenance and transparency.</p>
+    <div class="grid grid-3">
+      <div class="card feature-card"><div class="feature-icon">01</div><h3>Our Mission</h3><p class="muted">Transform plantation activities into traceable, measurable and maintainable environmental projects.</p></div>
+      <div class="card feature-card"><div class="feature-icon">02</div><h3>Traceable Records</h3><p class="muted">Each tree carries its own digital identity, GPS position, inspection history, photographs and care log.</p></div>
+      <div class="card feature-card"><div class="feature-icon">03</div><h3>Evidence-Based Reporting</h3><p class="muted">Generate survival, species and maintenance reports in PDF, CSV and printable HTML formats.</p></div>
+    </div>
+  </section>
+
+  <section style="background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+    <div class="section" id="features">
+      <h2 class="section-title">Platform Features</h2>
+      <p class="section-sub">A complete toolkit for individuals, campaign organizers, caretakers and field inspectors.</p>
+      <div class="grid grid-3">
+        <div class="card feature-card"><div class="feature-icon">🌳</div><h3>Unique Digital IDs</h3><p class="muted">Collision-safe Tree IDs generated on the server and enforced by PostgreSQL.</p></div>
+        <div class="card feature-card"><div class="feature-icon">📋</div><h3>Inspections &amp; Growth</h3><p class="muted">Track condition, height, trunk girth, leaf/soil/water status and growth over time.</p></div>
+        <div class="card feature-card"><div class="feature-icon">📷</div><h3>Photographic Evidence</h3><p class="muted">Upload verified JPEG/PNG/WebP images tied directly to a tree or inspection.</p></div>
+        <div class="card feature-card"><div class="feature-icon">💧</div><h3>Maintenance Scheduling</h3><p class="muted">Assign watering, weeding, mulching and protection tasks to caretakers with due dates.</p></div>
+        <div class="card feature-card"><div class="feature-icon">♻️</div><h3>Replacement Tracking</h3><p class="muted">Record replacements linked to originals without inflating original survival rates.</p></div>
+        <div class="card feature-card"><div class="feature-icon">🗺️</div><h3>Maps &amp; Analytics</h3><p class="muted">Interactive Leaflet maps, survival charts, species breakdowns and exportable reports.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how-it-works">
+    <h2 class="section-title">How TreeProof Works</h2>
+    <p class="section-sub">A simple lifecycle that keeps every tree accountable.</p>
+    <div class="grid grid-4">
+      <div class="card" style="text-align:center"><div class="feature-icon" style="margin:0 auto">1</div><h3>Create Project &amp; Sites</h3><p class="muted">Set up your campaign, define targets and add plantation sites with coordinates.</p></div>
+      <div class="card" style="text-align:center"><div class="feature-icon" style="margin:0 auto">2</div><h3>Register Trees</h3><p class="muted">Record each tree and instantly receive its unique Tree ID and digital profile.</p></div>
+      <div class="card" style="text-align:center"><div class="feature-icon" style="margin:0 auto">3</div><h3>Inspect &amp; Maintain</h3><p class="muted">Conduct inspections, upload photos, assign caretakers and complete care tasks.</p></div>
+      <div class="card" style="text-align:center"><div class="feature-icon" style="margin:0 auto">4</div><h3>Measure Survival</h3><p class="muted">Track living, dead, missing and unconfirmed trees — plus replacements — with real analytics.</p></div>
+    </div>
+  </section>
+
+  <section style="background:#EEF7EE" id="benefits">
+    <div class="section">
+      <h2 class="section-title">Environmental Monitoring Benefits</h2>
+      <div class="grid grid-3">
+        <div class="card"><h3>Honest Survival Rates</h3><p class="muted">Survival rate = living original trees ÷ original trees planted. Replacement trees never inflate your results, and uninspected trees are never silently marked dead.</p></div>
+        <div class="card"><h3>Faster Field Response</h3><p class="muted">Overdue watering and maintenance tasks are automatically flagged so caretakers can act before young trees die.</p></div>
+        <div class="card"><h3>Role-Based Collaboration</h3><p class="muted">Organizers, caretakers, inspectors and administrators each see and manage only what their role permits.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="stats">
+    <h2 class="section-title">Platform Statistics</h2>
+    <p class="section-sub" id="stats-caption">Live aggregates from publicly visible projects on this server (no fabricated figures).</p>
+    <div id="public-stats" class="grid grid-4">
+      <div class="loading-box" style="grid-column:1/-1">Loading public statistics…</div>
+    </div>
+  </section>
+
+  <section style="background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border)" id="projects">
+    <div class="section">
+      <div class="flex justify-between items-center flex-wrap gap-3" style="margin-bottom:24px">
+        <div>
+          <h2 style="margin:0 0 6px;font-size:28px">Public Projects</h2>
+          <p class="muted" style="margin:0">Featured plantation campaigns published publicly by their organizers.</p>
+        </div>
+        <div class="flex gap-2">
+          <input type="search" id="public-proj-search" placeholder="Search public projects…" style="max-width:260px">
+          <button class="btn btn-primary" id="public-proj-search-btn">Search</button>
+        </div>
+      </div>
+      <div id="public-projects-grid" class="grid grid-2"><div class="loading-box" style="grid-column:1/-1">Loading projects…</div></div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <h2 class="section-title">Frequently Asked Questions</h2>
+    <p class="section-sub">Answers to common questions about TreeProof.</p>
+    <div style="max-width:820px;margin:0 auto">
+      <div class="faq-item open"><button class="faq-q">What is a Tree ID? <span>+</span></button><div class="faq-a">Every registered tree receives a unique, database-enforced code such as TP-2027-000001. This code never changes and links to that tree's entire inspection, photo, maintenance and replacement history.</div></div>
+      <div class="faq-item"><button class="faq-q">How is the survival rate calculated? <span>+</span></button><div class="faq-a">Survival rate is (living original trees ÷ original trees planted) × 100. Replacement trees are tracked separately, and uninspected or unknown trees are reported separately rather than counted as alive or silently marked dead.</div></div>
+      <div class="faq-item"><button class="faq-q">Who can register trees? <span>+</span></button><div class="faq-a">Organizers and project members can register trees within their projects. Individuals can create personal projects and manage trees they plant.</div></div>
+      <div class="faq-item"><button class="faq-q">Can I use TreeProof offline in the field? <span>+</span></button><div class="faq-a">TreeProof is PWA-ready. You can save inspection drafts on your device, queue inspection and maintenance updates offline, and automatically synchronize when connectivity returns.</div></div>
+      <div class="faq-item"><button class="faq-q">Where are my photos stored? <span>+</span></button><div class="faq-a">Uploaded photos are stored on Cloudinary when Cloudinary credentials are configured on the server. TreeProof validates actual image file content and size before accepting uploads.</div></div>
+    </div>
+  </section>
+
+  <section style="background:#123E24;color:#E6F4EA;padding:48px 20px" id="contact">
+    <div style="max-width:900px;margin:0 auto">
+      <h2 style="color:#fff;margin:0 0 10px">Contact &amp; Support</h2>
+      <p style="color:#C8E6D1;margin:0 0 20px">TreeProof is deployed by organizations and communities for their own plantation programs.</p>
+      <div class="grid grid-2">
+        <div class="card" style="background:#176B3A;border-color:#2E8B57;color:#fff">
+          <h3 style="margin-top:0">For platform users</h3>
+          <p style="color:#DDF3E4">Contact your project organizer or platform administrator for account access, role changes or project permissions.</p>
+        </div>
+        <div class="card" style="background:#176B3A;border-color:#2E8B57;color:#fff">
+          <h3 style="margin-top:0">Start monitoring today</h3>
+          <p style="color:#DDF3E4">Create an account and register your first plantation project in minutes.</p>
+          <a href="register.html" class="btn" style="background:#A3D977;color:#0F3D21;border:none">Create Free Account</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer style="background:#0C2917;color:#A7CBB3;padding:28px 20px;text-align:center;font-size:13px">
+    <div><strong style="color:#fff">TreeProof</strong> — Track Your Trees. Prove Their Growth.</div>
+    <div style="margin-top:6px">Tree Plantation &amp; Survival Monitoring System · Maps by OpenStreetMap</div>
+  </footer>
+
+  <script type="module" src="assets/js/public.js"></script>
+</body>
+</html>

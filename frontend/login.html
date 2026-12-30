@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login — TreeProof</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-layout="public" data-auth="login">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="flex items-center gap-2 mb-3" style="justify-content:center">
+        <svg width="36" height="36" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="10" fill="#176B3A"/><path d="M20 7L30 19H25L31 27H22V33H18V27H9L15 19H10L20 7Z" fill="#A3D977"/></svg>
+        <span style="font-size:24px;font-weight:800;color:var(--primary)">TreeProof</span>
+      </div>
+      <h1 style="text-align:center;margin:0 0 6px;font-size:22px">Sign in to your account</h1>
+      <p class="muted" style="text-align:center;margin:0 0 22px">Track Your Trees. Prove Their Growth.</p>
+
+      <div id="auth-alert" style="display:none" class="alert alert-danger" role="alert"></div>
+
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="email">Email address *</label>
+          <input type="email" id="email" name="email" required autocomplete="email" placeholder="you@example.org">
+        </div>
+        <div class="form-group">
+          <label for="password">Password *</label>
+          <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Your password">
+        </div>
+        <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+          <label class="checkbox-label" style="margin:0"><input type="checkbox" id="remember-me"> Remember my email</label>
+          <a href="#" id="forgot-link">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" id="login-btn" style="width:100%">Login</button>
+      </form>
+
+      <p style="text-align:center;margin:20px 0 0" class="muted">Don't have an account? <a href="register.html">Register</a></p>
+      <p style="text-align:center;margin:8px 0 0"><a href="index.html">← Back to home</a></p>
+    </div>
+  </div>
+  <script type="module" src="assets/js/auth.js"></script>
+</body>
+</html>

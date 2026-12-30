@@ -1,0 +1,19 @@
+# Exclude secrets and local runtime artifacts from Google Cloud Build source uploads.
+# Note: `.env` (gitignore-style pattern) matches `.env` in every directory, including backend/.env,
+# and does NOT match `.env.example`.
+.gcloudignore
+.git
+.gitignore
+node_modules/
+**/node_modules/
+.env
+.env.*
+!.env.example
+backend/.env
+backend/node_modules/
+backend/data/
+backend/uploads/
+*.log
+*.pid
+*.zip
+cloud-run.env.yaml

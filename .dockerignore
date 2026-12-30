@@ -1,0 +1,13 @@
+**/node_modules
+.git
+.gitignore
+**/.env
+**/.env.*
+!.env.example
+backend/data
+backend/uploads
+**/*.log
+docs
+COMPLETION_REPORT.md
+.vscode
+.idea
