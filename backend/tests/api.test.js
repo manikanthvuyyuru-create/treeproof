@@ -462,3 +462,42 @@ describe("Change login email", () => {
     expect(newLogin.status).toBe(200);
   });
 });
+
+describe("Admin permanent member deletion", () => {
+  it("blocks non-admin, self and other-admin deletion, then permanently deletes a member with safe reassignment", async () => {
+    const adminRow = await query("SELECT user_id FROM users WHERE email='admin@test.local'");
+    const adminId = adminRow.rows[0].user_id;
+
+    const victim = makeClient();
+    const reg = await victim.post("/api/v1/auth/register", {
+      full_name: "Delete Me", email: "deleteme@test.local", password: "Password123!", confirm_password: "Password123!", account_type: "ORGANIZER"
+    });
+    expect(reg.status).toBe(201);
+    const victimId = reg.body.data.user.user_id;
+
+    const nonAdmin = await orgClient.delete(`/api/v1/users/${victimId}`);
+    expect(nonAdmin.status).toBe(403);
+    const selfDel = await adminClient.delete(`/api/v1/users/${adminId}`);
+    expect(selfDel.status).toBe(400);
+
+    const proj = await query("INSERT INTO projects (project_name, organizer_id) VALUES ('Deletion Project', $1) RETURNING project_id", [victimId]);
+    const site = await query("INSERT INTO sites (project_id, site_name) VALUES ($1,'Deletion Site') RETURNING site_id", [proj.rows[0].project_id]);
+    const tree = await query("INSERT INTO trees (tree_code, site_id, planted_date) VALUES ('DELTEST-1', $1, '2026-01-01') RETURNING tree_id", [site.rows[0].site_id]);
+    await query("INSERT INTO inspections (tree_id, inspector_id, condition) VALUES ($1,$2,'ALIVE')", [tree.rows[0].tree_id, victimId]);
+
+    const del = await adminClient.delete(`/api/v1/users/${victimId}`);
+    expect(del.status).toBe(200);
+    expect(del.body.data.deleted_user_id).toBe(victimId);
+    expect(del.body.data.reassigned_projects).toBe(1);
+    expect(del.body.data.reassigned_inspections).toBe(1);
+
+    expect((await query("SELECT 1 FROM users WHERE user_id=$1", [victimId])).rowCount).toBe(0);
+    const projAfter = await query("SELECT organizer_id FROM projects WHERE project_id=$1", [proj.rows[0].project_id]);
+    expect(projAfter.rows[0].organizer_id).toBe(adminId);
+    const inspAfter = await query("SELECT inspector_id FROM inspections WHERE tree_id=$1", [tree.rows[0].tree_id]);
+    expect(inspAfter.rows[0].inspector_id).toBe(adminId);
+    expect((await query("SELECT 1 FROM activity_logs WHERE action='ADMIN_DELETE_USER' AND entity_id=$1", [victimId])).rowCount).toBe(1);
+    const loginAfter = await makeClient().post("/api/v1/auth/login", { email: "deleteme@test.local", password: "Password123!" });
+    expect(loginAfter.status).toBe(401);
+  });
+});

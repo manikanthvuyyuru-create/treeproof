@@ -138,7 +138,7 @@ async function loadProfile() {
         <h3 class="card-title">Administrator — User Management</h3>
         <span class="badge badge-amber">ADMIN only</span>
       </div>
-      <p class="muted" style="font-size:13px">Change user roles or activate/deactivate accounts. For security, you cannot demote or deactivate your own administrator account. New accounts cannot self-register as ADMIN.</p>
+      <p class="muted" style="font-size:13px">Change roles, deactivate, or permanently delete members. Owned projects and inspections are reassigned to you so monitoring records stay intact. For security, you cannot demote, deactivate or delete your own administrator account. New accounts cannot self-register as ADMIN.</p>
       <div class="toolbar">
         <input type="search" class="grow" id="adm-q" placeholder="Search users by name or email…">
         <button class="btn" id="adm-search">Search</button>
@@ -297,7 +297,7 @@ async function loadProfile() {
               <td data-label="Role"><select class="u-role" ${self ? "disabled title='Cannot change your own admin role'" : ""}>${["INDIVIDUAL","ORGANIZER","CARETAKER","INSPECTOR","ADMIN"].map(role => `<option value="${role}" ${u.role === role ? "selected" : ""}>${fmtLabel(role)}</option>`).join("")}</select></td>
               <td data-label="Status"><label class="checkbox-label" style="margin:0"><input type="checkbox" class="u-active" ${u.is_active ? "checked" : ""} ${self ? "disabled title='Cannot deactivate your own account'" : ""}> Active</label></td>
               <td data-label="Joined">${fmtDate(u.created_at)}</td>
-              <td data-label="Action">${self ? '<span class="muted" style="font-size:12px">Protected</span>' : `<button class="btn btn-sm btn-primary u-save">Save</button>`}</td>
+              <td data-label="Action">${self ? '<span class="muted" style="font-size:12px">Protected</span>' : `<div class="flex gap-2"><button class="btn btn-sm btn-primary u-save">Save</button><button class="btn btn-sm btn-danger u-del" type="button">Delete</button></div>`}</td>
             </tr>`;
           }).join("")}</tbody>
         </table></div>`;
@@ -309,6 +309,18 @@ async function loadProfile() {
           try {
             await api(`/users/${tr.dataset.uid}`, { method: "PUT", body: { role, is_active } });
             toast("User updated.");
+          } catch (err) { toast(formErrorMessage(err), "error"); btn.disabled = false; }
+        }));
+        box.querySelectorAll(".u-del").forEach(btn => btn.addEventListener("click", async () => {
+          const tr = btn.closest("tr");
+          const cells = tr.querySelectorAll("td");
+          const label = `${cells[0].textContent.trim()} (${cells[1].textContent.trim()})`;
+          if (!window.confirm(`Permanently delete ${label}?\n\nAny projects or inspections they own will be reassigned to you. This cannot be undone.`)) return;
+          btn.disabled = true;
+          try {
+            const r = await api(`/users/${tr.dataset.uid}`, { method: "DELETE" });
+            toast(r?.message || "Member permanently deleted.");
+            await loadUsers();
           } catch (err) { toast(formErrorMessage(err), "error"); btn.disabled = false; }
         }));
       } catch (err) {

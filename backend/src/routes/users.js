@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../middleware/errors.js";
 import { requireAuth } from "../middleware/auth.js";
-import { query } from "../config/db.js";
+import { query, withTransaction } from "../config/db.js";
 import { ok, fail } from "../utils/response.js";
 import { hashPassword, verifyPassword } from "../utils/auth.js";
 import { z } from "zod";
@@ -153,6 +153,37 @@ router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
   await query(`INSERT INTO activity_logs (user_id,entity_type,entity_id,action,description) VALUES ($1,'USER',$2,'ADMIN_UPDATE',$3)`,
     [req.user.user_id, req.params.id, `Admin updated user (role=${r.rows[0].role}, is_active=${r.rows[0].is_active})`]);
   return ok(res, { user: r.rows[0] }, "User updated by administrator");
+}));
+
+// Admin-only permanent member deletion. Reassigns records that require a user
+// (projects.organizer_id, inspections.inspector_id) to the acting admin so
+// monitoring history and audit records are preserved.
+router.delete("/:id", requireAuth, asyncHandler(async (req, res) => {
+  if (req.user.role !== "ADMIN") return fail(res, "Forbidden: admin role required", 403);
+  if (req.params.id === req.user.user_id) return fail(res, "You cannot delete your own administrator account", 400);
+  const target = await query("SELECT user_id, full_name, email, role FROM users WHERE user_id=$1", [req.params.id]);
+  if (target.rowCount === 0) return fail(res, "User not found", 404);
+  if (target.rows[0].role === "ADMIN") {
+    return fail(res, "Change the other administrator's role to a non-admin role before deleting it", 400);
+  }
+  const deleted = target.rows[0];
+  const result = await withTransaction(async (tx) => {
+    const projects = await tx.query(
+      "UPDATE projects SET organizer_id=$1, updated_at=NOW() WHERE organizer_id=$2",
+      [req.user.user_id, req.params.id]
+    );
+    const inspections = await tx.query(
+      "UPDATE inspections SET inspector_id=$1 WHERE inspector_id=$2",
+      [req.user.user_id, req.params.id]
+    );
+    await tx.query("DELETE FROM users WHERE user_id=$1", [req.params.id]);
+    await tx.query(
+      "INSERT INTO activity_logs (user_id,entity_type,entity_id,action,description) VALUES ($1,'USER',$2,'ADMIN_DELETE_USER',$3)",
+      [req.user.user_id, req.params.id, `Permanently deleted ${deleted.email} (reassigned ${projects.rowCount} project(s), ${inspections.rowCount} inspection(s))`]
+    );
+    return { reassigned_projects: projects.rowCount, reassigned_inspections: inspections.rowCount };
+  });
+  return ok(res, { deleted_user_id: req.params.id, ...result }, "Member permanently deleted");
 }));
 
 export default router;
