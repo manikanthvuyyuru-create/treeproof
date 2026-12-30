@@ -19,7 +19,8 @@ export const registerSchema = z.object({
   password: z.string().min(8).max(128).regex(/[A-Z]/, "Must include an uppercase letter").regex(/[a-z]/, "Must include a lowercase letter").regex(/[0-9]/, "Must include a number"),
   confirm_password: z.string(),
   account_type: z.enum(["INDIVIDUAL","ORGANIZER","CARETAKER","INSPECTOR"]).optional(),
-  terms: z.boolean().optional()
+  terms: z.boolean().optional(),
+  verification_code: z.string().optional()
 }).refine(d => d.password === d.confirm_password, { message: "Passwords do not match", path: ["confirm_password"] });
 
 export const loginSchema = z.object({

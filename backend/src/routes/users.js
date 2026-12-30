@@ -6,6 +6,7 @@ import { ok, fail } from "../utils/response.js";
 import { hashPassword, verifyPassword } from "../utils/auth.js";
 import { z } from "zod";
 import { validate } from "../validators/schemas.js";
+import { consumeEmailCode } from "../utils/email-verification.js";
 
 const router = Router();
 
@@ -75,7 +76,8 @@ router.put("/me/password", requireAuth, validate(pwSchema), asyncHandler(async (
 const emailChangeSchema = z.object({
   new_email: z.string().trim().email().max(160),
   confirm_email: z.string().trim(),
-  current_password: z.string().min(1)
+  current_password: z.string().min(1),
+  verification_code: z.string().optional()
 }).refine(d => d.new_email.toLowerCase() === d.confirm_email.toLowerCase(), {
   message: "Email addresses do not match", path: ["confirm_email"]
 });
@@ -91,6 +93,7 @@ router.put("/me/email", requireAuth, validate(emailChangeSchema), asyncHandler(a
   }
   const exists = await query("SELECT 1 FROM users WHERE LOWER(email)=LOWER($1) AND user_id<>$2", [newEmail, req.user.user_id]);
   if (exists.rowCount > 0) return fail(res, "Email is already registered", 409);
+  await consumeEmailCode(newEmail, req.body.verification_code, "change_email");
   const crypto = await import("crypto");
   const currentRefresh = req.cookies?.tp_refresh;
   try {

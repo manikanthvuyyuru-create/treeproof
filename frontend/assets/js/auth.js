@@ -96,6 +96,41 @@ if (mode === "register") {
   const pwInput = document.getElementById("password");
   const pwBar = document.getElementById("pw-bar");
   const pwHint = document.getElementById("pw-hint");
+  const verifyGroup = document.getElementById("verify-group");
+  const codeBtn = document.getElementById("send-code-btn");
+  let verificationRequired = false;
+
+  api("/auth/verification-config").then(r => {
+    verificationRequired = Boolean(r?.data?.required);
+    verifyGroup.style.display = verificationRequired ? "block" : "none";
+    if (verificationRequired && !r?.data?.deliveryConfigured) {
+      document.getElementById("verify-hint").textContent = "Email delivery is not configured on this server. Ask the administrator to set up Gmail SMTP.";
+    }
+  }).catch(() => {});
+
+  codeBtn.addEventListener("click", async () => {
+    clearFieldErrors();
+    const email = document.getElementById("email").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      document.querySelector('[data-err="email"]').textContent = "Enter a valid email address first.";
+      return;
+    }
+    codeBtn.disabled = true; codeBtn.textContent = "Sending…";
+    try {
+      const r = await api("/auth/send-verification-code", { method: "POST", body: { email, purpose: "register" } });
+      showAlert(esc(r.message || "Verification code sent to your email."), "success");
+      let left = r?.data?.resend_after_seconds || 60;
+      document.getElementById("verify-hint").textContent = `Code sent to ${email}. Check your inbox (including Spam). Expires in 10 minutes.`;
+      const timer = setInterval(() => {
+        left--;
+        if (left <= 0) { clearInterval(timer); codeBtn.disabled = false; codeBtn.textContent = "Send code"; }
+        else codeBtn.textContent = `Resend in ${left}s`;
+      }, 1000);
+    } catch (err) {
+      showAlert(esc(formErrorMessage(err)), "danger");
+      codeBtn.disabled = false; codeBtn.textContent = "Send code";
+    }
+  });
 
   function scorePassword(pw) {
     if (!pw) return { score: 0, label: "enter a password", color: "#E5E7EB", valid: false };
@@ -130,6 +165,7 @@ if (mode === "register") {
     const confirm_password = document.getElementById("confirm_password").value;
     const account_type = document.getElementById("account_type").value;
     const terms = document.getElementById("terms").checked;
+    const verification_code = document.getElementById("verification_code").value.trim();
 
     let valid = true;
     const setErr = (f, m) => { document.querySelector(`[data-err="${f}"]`).textContent = m; valid = false; };
@@ -139,6 +175,7 @@ if (mode === "register") {
     if (!s.valid) setErr("password", "Use at least 8 characters with uppercase, lowercase and numbers.");
     if (password !== confirm_password) setErr("confirm_password", "Passwords do not match.");
     if (!terms) setErr("terms", "You must accept the terms to register.");
+    if (verificationRequired && !/^\d{6}$/.test(verification_code)) setErr("verification_code", "Enter the 6-digit code sent to your email.");
 
     if (!valid) { showAlert("Please fix the highlighted fields before continuing.", "danger"); return; }
 
@@ -147,7 +184,7 @@ if (mode === "register") {
     try {
       await api("/auth/register", {
         method: "POST",
-        body: { full_name, email, phone: phone || null, password, confirm_password, account_type, terms }
+        body: { full_name, email, phone: phone || null, password, confirm_password, account_type, terms, verification_code }
       });
       showAlert("Account created successfully! Redirecting to your dashboard…", "success");
       setTimeout(() => { window.location.href = "dashboard.html"; }, 600);

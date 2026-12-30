@@ -458,6 +458,16 @@ gcloud run services update treeproof --region asia-south1 \
 5. **Enable photo uploads (optional, free, no card):**
    - Sign up for a free **Cloudinary** account (`https://cloudinary.com`) and copy Cloud Name, API Key, API Secret from the dashboard.
    - In Render → your service → **Environment**, add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` and save (Render restarts the service). Until set, photo uploads honestly return `503` and all other features work.
+6. **Enable real email verification codes (optional, free Gmail SMTP, no card):**
+   - In your Google account enable **2-Step Verification** (`https://myaccount.google.com/security`), then create an **App Password** for Mail (`https://myaccount.google.com/apppasswords`) — a 16-character code, not your normal Gmail password. Gmail's free personal SMTP quota is sufficient for verification codes.
+   - In Render → your service → **Environment**, add:
+     - `SMTP_HOST` = `smtp.gmail.com`
+     - `SMTP_PORT` = `465`
+     - `SMTP_USER` = your Gmail address
+     - `SMTP_PASS` = the 16-character App Password (spaces removed)
+     - `SMTP_FROM` = your Gmail address (optional; defaults to `SMTP_USER`)
+   - Save to restart. Once `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` are present, `GET /api/v1/auth/verification-config` reports `required: true`, and **registration** and **Profile → Change Email** display a **Send code** button and require the 6-digit code sent to the entered address (10-minute expiry, 60-second resend cooldown, max 5 attempts). Password-reset tokens are emailed too. Codes are stored as HMAC hashes, never plaintext.
+   - Until SMTP is configured, verification is off so registration and email changes still work; the UI shows a clear note that email delivery is not configured.
 
 ### 11.3 Honest free-tier limitations to expect
 

@@ -111,6 +111,14 @@ async function loadProfile() {
             <label for="em-confirm">Confirm new email address *</label>
             <input type="email" id="em-confirm" autocomplete="email" maxlength="160" placeholder="you@example.com" required>
           </div>
+          <div class="form-group" id="em-verify-group" style="display:none">
+            <label for="em-code">Verification code sent to new email *</label>
+            <div class="flex gap-2">
+              <input type="text" id="em-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">
+              <button type="button" class="btn" id="em-send-code">Send code</button>
+            </div>
+            <div class="form-hint" id="em-code-hint">Click Send code, then enter the 6-digit code sent to your new email address (expires in 10 minutes).</div>
+          </div>
           <div class="form-group">
             <label for="em-cur">Current password *</label>
             <input type="password" id="em-cur" autocomplete="current-password" required>
@@ -240,6 +248,44 @@ async function loadProfile() {
     }
   });
 
+  let emailVerificationRequired = false;
+  api("/auth/verification-config").then(r => {
+    emailVerificationRequired = Boolean(r?.data?.required);
+    document.getElementById("em-verify-group").style.display = emailVerificationRequired ? "block" : "none";
+    if (emailVerificationRequired && !r?.data?.deliveryConfigured) {
+      document.getElementById("em-code-hint").textContent = "Email delivery is not configured on this server. Ask the administrator to set up Gmail SMTP.";
+    }
+  }).catch(() => {});
+
+  document.getElementById("em-send-code").addEventListener("click", async () => {
+    const errEl = document.getElementById("em-err");
+    const okEl = document.getElementById("em-ok");
+    errEl.style.display = "none"; okEl.style.display = "none";
+    const email = document.getElementById("em-new").value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errEl.textContent = "Enter a valid new email address first.";
+      errEl.style.display = "block"; return;
+    }
+    const btn = document.getElementById("em-send-code");
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      const r = await api("/auth/send-verification-code", { method: "POST", body: { email, purpose: "change_email" } });
+      okEl.textContent = r.message || `Verification code sent to ${email}.`;
+      okEl.style.display = "block";
+      document.getElementById("em-code-hint").textContent = `Code sent to ${email}. Check your inbox (including Spam). Expires in 10 minutes.`;
+      let left = r?.data?.resend_after_seconds || 60;
+      const timer = setInterval(() => {
+        left--;
+        if (left <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = "Send code"; }
+        else btn.textContent = `Resend in ${left}s`;
+      }, 1000);
+    } catch (err) {
+      errEl.textContent = formErrorMessage(err);
+      errEl.style.display = "block";
+      btn.disabled = false; btn.textContent = "Send code";
+    }
+  });
+
   document.getElementById("email-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = document.getElementById("em-err");
@@ -248,12 +294,17 @@ async function loadProfile() {
     const new_email = document.getElementById("em-new").value.trim().toLowerCase();
     const confirm_email = document.getElementById("em-confirm").value.trim().toLowerCase();
     const current_password = document.getElementById("em-cur").value;
+    const verification_code = document.getElementById("em-code").value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(new_email)) {
       errEl.textContent = "Enter a valid email address (with @ and a domain).";
       errEl.style.display = "block"; return;
     }
     if (new_email !== confirm_email) {
       errEl.textContent = "New email and confirmation do not match.";
+      errEl.style.display = "block"; return;
+    }
+    if (emailVerificationRequired && !/^\d{6}$/.test(verification_code)) {
+      errEl.textContent = "Enter the 6-digit verification code sent to your new email.";
       errEl.style.display = "block"; return;
     }
     if (!current_password) {
@@ -263,7 +314,7 @@ async function loadProfile() {
     const btn = document.getElementById("em-btn");
     btn.disabled = true; btn.textContent = "Updating…";
     try {
-      const r = await api("/users/me/email", { method: "PUT", body: { new_email, confirm_email, current_password } });
+      const r = await api("/users/me/email", { method: "PUT", body: { new_email, confirm_email, current_password, verification_code } });
       const updatedEmail = r?.data?.user?.email || new_email;
       document.getElementById("pf-email-display").innerHTML = `${esc(updatedEmail)} <span class="muted">(sign-in identifier)</span>`;
       document.getElementById("pf-email").value = updatedEmail;

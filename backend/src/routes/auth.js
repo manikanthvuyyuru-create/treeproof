@@ -5,6 +5,8 @@ import { query } from "../config/db.js";
 import { hashPassword, verifyPassword, signAccessToken, signRefreshToken, verifyRefreshToken, cookieOptions, accessCookieName, refreshCookieName, csrfCookieName, makeCsrfToken, refreshMaxAgeMs, accessMaxAgeMs } from "../utils/auth.js";
 import { ok, fail } from "../utils/response.js";
 import { requireAuth } from "../middleware/auth.js";
+import { emailVerificationRequired, emailDeliveryConfigured, sendEmail } from "../utils/email.js";
+import { issueEmailCode, consumeEmailCode } from "../utils/email-verification.js";
 import crypto from "crypto";
 
 const router = Router();
@@ -22,12 +24,23 @@ function publicUser(u) {
   return { user_id: u.user_id, full_name: u.full_name, email: u.email, phone: u.phone, role: u.role, profile_image: u.profile_image, created_at: u.created_at, preferences: u.preferences || {}, is_active: u.is_active !== false };
 }
 
+router.get("/verification-config", (req, res) => {
+  return ok(res, { required: emailVerificationRequired(), deliveryConfigured: emailDeliveryConfigured() });
+});
+
+router.post("/send-verification-code", asyncHandler(async (req, res) => {
+  const { email, purpose } = req.body || {};
+  const data = await issueEmailCode(email, purpose);
+  return ok(res, data, `Verification code sent to ${String(email).trim().toLowerCase()}`);
+}));
+
 router.post("/register", validate(registerSchema), asyncHandler(async (req, res) => {
-  const { full_name, email, phone, password, account_type } = req.body;
+  const { full_name, email, phone, password, account_type, verification_code } = req.body;
   // Never allow self-register as ADMIN
   const role = ["INDIVIDUAL","ORGANIZER","CARETAKER","INSPECTOR"].includes(account_type) ? account_type : "INDIVIDUAL";
   const existing = await query("SELECT 1 FROM users WHERE LOWER(email)=LOWER($1)", [email]);
   if (existing.rowCount > 0) return fail(res, "Email is already registered", 409);
+  await consumeEmailCode(email, verification_code, "register");
   const password_hash = await hashPassword(password);
   const r = await query(
     `INSERT INTO users (full_name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,$5)
@@ -113,6 +126,17 @@ router.post("/forgot-password", asyncHandler(async (req, res) => {
   const hash = crypto.createHash("sha256").update(token).digest("hex");
   await query(`INSERT INTO activity_logs (user_id, entity_type, entity_id, action, description)
                VALUES ($1,'USER',$1,'PASSWORD_RESET_REQUEST',$2)`, [r.rows[0].user_id, `token_hash:${hash}`]);
+  if (emailDeliveryConfigured()) {
+    await sendEmail({
+      to: email,
+      subject: "TreeProof password reset token",
+      text: `Use this token to reset your TreeProof password (valid for 30 minutes): ${token}\n\nIf you did not request this, ignore this email.`,
+      html: `<p>Use this token to reset your TreeProof password (valid for 30 minutes):</p>
+             <p style="font-size:18px;font-weight:700;font-family:monospace">${token}</p>
+             <p>If you did not request this, ignore this email.</p>`
+    });
+    return ok(res, { configured: true }, "A password reset token has been sent to your email address.");
+  }
   // No email provider configured - surface token only in development for testing.
   const devToken = process.env.NODE_ENV !== "production" ? token : undefined;
   const message = devToken

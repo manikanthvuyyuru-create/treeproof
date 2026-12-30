@@ -33,6 +33,15 @@
             <div class="form-error" data-err="email"></div>
           </div>
         </div>
+        <div class="form-group" id="verify-group" style="display:none">
+          <label for="verification_code">Email verification code *</label>
+          <div class="flex gap-2">
+            <input type="text" id="verification_code" name="verification_code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
+            <button type="button" class="btn" id="send-code-btn">Send code</button>
+          </div>
+          <div class="form-hint" id="verify-hint">Enter your email above, then click Send code. The 6-digit code is sent to that address and expires in 10 minutes.</div>
+          <div class="form-error" data-err="verification_code"></div>
+        </div>
         <div class="form-row">
           <div class="form-group">
             <label for="phone">Phone number</label>

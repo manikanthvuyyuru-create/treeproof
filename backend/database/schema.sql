@@ -179,11 +179,24 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- One-time 6-digit email verification codes (registration and email change)
+CREATE TABLE IF NOT EXISTS email_verifications (
+  verification_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(160) NOT NULL,
+  purpose VARCHAR(40) NOT NULL,
+  code_hash VARCHAR(128) NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_projects_organizer ON projects(organizer_id);
 CREATE INDEX IF NOT EXISTS idx_sites_project ON sites(project_id);
 CREATE INDEX IF NOT EXISTS idx_members_project ON project_members(project_id);
 CREATE INDEX IF NOT EXISTS idx_members_user ON project_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_email_verifications_lookup ON email_verifications (LOWER(email), purpose, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_trees_site ON trees(site_id);
 CREATE INDEX IF NOT EXISTS idx_trees_code ON trees(tree_code);
 CREATE INDEX IF NOT EXISTS idx_trees_status ON trees(current_status);
