@@ -40,7 +40,7 @@ async function loadProfile() {
             </div>
           </div>
           <dl class="kv-list">
-            <dt>Email</dt><dd>${esc(user.email)} <span class="muted">(sign-in identifier)</span></dd>
+            <dt>Email</dt><dd id="pf-email-display">${esc(user.email)} <span class="muted">(sign-in identifier)</span></dd>
             <dt>Phone</dt><dd>${esc(user.phone || "Not provided")}</dd>
             <dt>Role</dt><dd>${esc(fmtLabel(user.role))}</dd>
             <dt>Registration date</dt><dd>${fmtDate(user.created_at)}</dd>
@@ -56,7 +56,7 @@ async function loadProfile() {
           <div class="form-group">
             <label for="pf-email">Email address</label>
             <input type="email" id="pf-email" value="${esc(user.email)}" disabled>
-            <div class="form-hint">Email cannot be changed here to protect account identity.</div>
+            <div class="form-hint">To change your sign-in email, use the Change Email form below (your current password is required).</div>
           </div>
           <div class="form-group">
             <label for="pf-phone">Phone number</label>
@@ -98,6 +98,26 @@ async function loadProfile() {
           <div class="alert alert-danger" id="pw-err" style="display:none"></div>
           <div class="alert alert-success" id="pw-ok" style="display:none"></div>
           <button type="submit" class="btn btn-primary" id="pw-btn">Update Password</button>
+        </form>
+
+        <form class="card" id="email-form" novalidate>
+          <h3 class="card-title mb-3">Change Email</h3>
+          <p class="muted" style="font-size:13px">Your email is your sign-in identifier. Confirm your current password to change it. Other sessions are signed out.</p>
+          <div class="form-group">
+            <label for="em-new">New email address *</label>
+            <input type="email" id="em-new" autocomplete="email" maxlength="160" placeholder="you@example.com" required>
+          </div>
+          <div class="form-group">
+            <label for="em-confirm">Confirm new email address *</label>
+            <input type="email" id="em-confirm" autocomplete="email" maxlength="160" placeholder="you@example.com" required>
+          </div>
+          <div class="form-group">
+            <label for="em-cur">Current password *</label>
+            <input type="password" id="em-cur" autocomplete="current-password" required>
+          </div>
+          <div class="alert alert-danger" id="em-err" style="display:none"></div>
+          <div class="alert alert-success" id="em-ok" style="display:none"></div>
+          <button type="submit" class="btn btn-primary" id="em-btn">Update Email</button>
         </form>
 
         <div class="card">
@@ -217,6 +237,45 @@ async function loadProfile() {
       errEl.style.display = "block";
     } finally {
       btn.disabled = false; btn.textContent = "Update Password";
+    }
+  });
+
+  document.getElementById("email-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("em-err");
+    const okEl = document.getElementById("em-ok");
+    errEl.style.display = "none"; okEl.style.display = "none";
+    const new_email = document.getElementById("em-new").value.trim().toLowerCase();
+    const confirm_email = document.getElementById("em-confirm").value.trim().toLowerCase();
+    const current_password = document.getElementById("em-cur").value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(new_email)) {
+      errEl.textContent = "Enter a valid email address (with @ and a domain).";
+      errEl.style.display = "block"; return;
+    }
+    if (new_email !== confirm_email) {
+      errEl.textContent = "New email and confirmation do not match.";
+      errEl.style.display = "block"; return;
+    }
+    if (!current_password) {
+      errEl.textContent = "Enter your current password to confirm this change.";
+      errEl.style.display = "block"; return;
+    }
+    const btn = document.getElementById("em-btn");
+    btn.disabled = true; btn.textContent = "Updating…";
+    try {
+      const r = await api("/users/me/email", { method: "PUT", body: { new_email, confirm_email, current_password } });
+      const updatedEmail = r?.data?.user?.email || new_email;
+      document.getElementById("pf-email-display").innerHTML = `${esc(updatedEmail)} <span class="muted">(sign-in identifier)</span>`;
+      document.getElementById("pf-email").value = updatedEmail;
+      okEl.textContent = "Email updated successfully. Use your new email the next time you log in; other sessions have been signed out.";
+      okEl.style.display = "block";
+      document.getElementById("email-form").reset();
+      toast("Login email updated.");
+    } catch (err) {
+      errEl.textContent = formErrorMessage(err);
+      errEl.style.display = "block";
+    } finally {
+      btn.disabled = false; btn.textContent = "Update Email";
     }
   });
 

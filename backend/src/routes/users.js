@@ -72,6 +72,49 @@ router.put("/me/password", requireAuth, validate(pwSchema), asyncHandler(async (
   return ok(res, null, "Password updated");
 }));
 
+const emailChangeSchema = z.object({
+  new_email: z.string().trim().email().max(160),
+  confirm_email: z.string().trim(),
+  current_password: z.string().min(1)
+}).refine(d => d.new_email.toLowerCase() === d.confirm_email.toLowerCase(), {
+  message: "Email addresses do not match", path: ["confirm_email"]
+});
+
+router.put("/me/email", requireAuth, validate(emailChangeSchema), asyncHandler(async (req, res) => {
+  const r = await query("SELECT email, password_hash FROM users WHERE user_id=$1", [req.user.user_id]);
+  if (r.rowCount === 0) return fail(res, "User not found", 404);
+  const match = await verifyPassword(req.body.current_password, r.rows[0].password_hash);
+  if (!match) return fail(res, "Current password is incorrect", 400);
+  const newEmail = req.body.new_email.toLowerCase();
+  if (newEmail === String(r.rows[0].email || "").toLowerCase()) {
+    return fail(res, "New email is the same as your current email", 400);
+  }
+  const exists = await query("SELECT 1 FROM users WHERE LOWER(email)=LOWER($1) AND user_id<>$2", [newEmail, req.user.user_id]);
+  if (exists.rowCount > 0) return fail(res, "Email is already registered", 409);
+  const crypto = await import("crypto");
+  const currentRefresh = req.cookies?.tp_refresh;
+  try {
+    const updated = await query(
+      `UPDATE users SET email=$1, updated_at=NOW() WHERE user_id=$2
+       RETURNING user_id, full_name, email, phone, role, profile_image, is_active, created_at`,
+      [newEmail, req.user.user_id]
+    );
+    // Revoke other sessions when the sign-in identity changes; keep the current session active
+    if (currentRefresh) {
+      const curHash = crypto.createHash("sha256").update(currentRefresh).digest("hex");
+      await query("UPDATE refresh_tokens SET revoked_at=NOW() WHERE user_id=$1 AND token_hash<>$2 AND revoked_at IS NULL", [req.user.user_id, curHash]);
+    } else {
+      await query("UPDATE refresh_tokens SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL", [req.user.user_id]);
+    }
+    await query("INSERT INTO activity_logs (user_id,entity_type,entity_id,action,description) VALUES ($1,'USER',$2,'EMAIL_CHANGED',$3)",
+      [req.user.user_id, req.user.user_id, "Account login email changed"]);
+    return ok(res, { user: pub(updated.rows[0]) }, "Email updated");
+  } catch (err) {
+    if (err?.code === "23505") return fail(res, "Email is already registered", 409);
+    throw err;
+  }
+}));
+
 // Admin: list users (limited fields)
 router.get("/", requireAuth, asyncHandler(async (req, res) => {
   if (req.user.role !== "ADMIN") return fail(res, "Forbidden", 403);

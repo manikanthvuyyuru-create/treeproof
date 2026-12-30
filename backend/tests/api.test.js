@@ -405,3 +405,60 @@ describe("CRITICAL SURVIVAL COHORT SCENARIO (PRD Part 11)", () => {
     expect(maint.body.data.maintenance).toHaveProperty("completion_rate");
   });
 });
+
+describe("Change login email", () => {
+  it("requires authentication", async () => {
+    const r = await request(app).put("/api/v1/users/me/email")
+      .send({ new_email: "changed@test.local", confirm_email: "changed@test.local", current_password: "Password123!" });
+    expect(r.status).toBe(403); // CSRF middleware rejects before authentication
+  });
+
+  it("validates password, email format and confirmation, then changes email and keeps current session", async () => {
+    const c = makeClient();
+    const reg = await c.post("/api/v1/auth/register", {
+      full_name: "Email Changer", email: "oldmail@test.local", password: "Password123!", confirm_password: "Password123!"
+    });
+    expect(reg.status).toBe(201);
+
+    const badPw = await c.put("/api/v1/users/me/email", {
+      new_email: "newmail@test.local", confirm_email: "newmail@test.local", current_password: "WrongPassword1"
+    });
+    expect(badPw.status).toBe(400);
+    expect(badPw.body.message).toMatch(/current password/i);
+
+    const mismatch = await c.put("/api/v1/users/me/email", {
+      new_email: "newmail@test.local", confirm_email: "othermail@test.local", current_password: "Password123!"
+    });
+    expect(mismatch.status).toBe(400);
+
+    const invalid = await c.put("/api/v1/users/me/email", {
+      new_email: "paste-your-real-email-here", confirm_email: "paste-your-real-email-here", current_password: "Password123!"
+    });
+    expect(invalid.status).toBe(400);
+
+    const dup = await c.put("/api/v1/users/me/email", {
+      new_email: "org1@test.local", confirm_email: "org1@test.local", current_password: "Password123!"
+    });
+    expect(dup.status).toBe(409);
+
+    const same = await c.put("/api/v1/users/me/email", {
+      new_email: "oldmail@test.local", confirm_email: "oldmail@test.local", current_password: "Password123!"
+    });
+    expect(same.status).toBe(400);
+
+    const okRes = await c.put("/api/v1/users/me/email", {
+      new_email: "  NewMail@Test.Local  ", confirm_email: "newmail@test.local", current_password: "Password123!"
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.data.user.email).toBe("newmail@test.local");
+
+    const me = await c.get("/api/v1/users/me");
+    expect(me.status).toBe(200);
+    expect(me.body.data.user.email).toBe("newmail@test.local");
+
+    const oldLogin = await makeClient().post("/api/v1/auth/login", { email: "oldmail@test.local", password: "Password123!" });
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await makeClient().post("/api/v1/auth/login", { email: "newmail@test.local", password: "Password123!" });
+    expect(newLogin.status).toBe(200);
+  });
+});
