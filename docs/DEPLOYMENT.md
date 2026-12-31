@@ -466,8 +466,13 @@ gcloud run services update treeproof --region asia-south1 \
      - `SMTP_USER` = your Gmail address
      - `SMTP_PASS` = the 16-character App Password (spaces removed)
      - `SMTP_FROM` = your Gmail address (optional; defaults to `SMTP_USER`)
-   - Save to restart. Once `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` are present, `GET /api/v1/auth/verification-config` reports `required: true`, and **registration** and **Profile → Change Email** display a **Send code** button and require the 6-digit code sent to the entered address (10-minute expiry, 60-second resend cooldown, max 5 attempts). Password-reset tokens are emailed too. Codes are stored as HMAC hashes, never plaintext.
-   - Until SMTP is configured, verification is off so registration and email changes still work; the UI shows a clear note that email delivery is not configured.
+   - Save to restart. Once `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` are present, `GET /api/v1/auth/verification-config` reports `required: true`, and **registration**, **login**, and **Profile → Change Email** all require the 6-digit code sent to the user's email address (10-minute expiry, 60-second resend cooldown, max 5 attempts):
+     - Registration: enter email → click **Send code** → enter the 6-digit code → account is created.
+     - Login: enter email + password → OTP is emailed to that account's email → login form asks for the 6-digit code (`POST /auth/verify-login` with the `challenge` token) → only then are session cookies set. Set `LOGIN_OTP_REQUIRED=false` to disable login OTP while keeping registration/email-change OTP.
+     - Profile → Change Email: enter new email → click **Send code** → enter code + current password.
+   - Password-reset tokens are emailed too. Codes are stored as HMAC hashes, never plaintext.
+   - **Important before enabling:** every account's email must be a **real inbox you control** (never `admin@treeproof.local` or `.local` placeholders) because login codes are delivered to the stored email address. Change placeholder emails to a real email (via Profile → Change Email or SQL) before turning on SMTP.
+   - Until SMTP is configured, verification is off so registration, login and email changes still work without codes; the UI shows a clear note where codes would appear.
 
 ### 11.3 Honest free-tier limitations to expect
 

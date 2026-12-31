@@ -71,7 +71,11 @@ const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 });
-app.use(["/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/send-verification-code"], authLimiter);
+app.use([
+  "/api/v1/auth/login", "/api/v1/auth/verify-login", "/api/v1/auth/resend-login-code",
+  "/api/v1/auth/register", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+  "/api/v1/auth/send-verification-code"
+], authLimiter);
 
 app.get("/api/v1/health", (req, res) => res.json({ success: true, message: "ok", data: { status: "up" } }));
 app.get("/api/v1/auth/csrf", csrfTokenHandler);

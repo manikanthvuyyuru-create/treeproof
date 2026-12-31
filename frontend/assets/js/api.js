@@ -71,7 +71,7 @@ export async function api(path, options = {}) {
   if (opts.body !== undefined && !(opts.body instanceof FormData) && typeof opts.body !== "string") {
     opts.body = JSON.stringify(opts.body);
   }
-  const noRefreshPaths = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password", "/auth/send-verification-code"];
+  const noRefreshPaths = ["/auth/login", "/auth/verify-login", "/auth/resend-login-code", "/auth/register", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password", "/auth/send-verification-code"];
   let res = await rawFetch(path, opts);
   if (res.status === 401 && !noRefreshPaths.some(p => path.startsWith(p)) && opts._retried !== true) {
     const refreshed = await tryRefresh();

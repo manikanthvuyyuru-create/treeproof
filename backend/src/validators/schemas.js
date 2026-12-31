@@ -28,6 +28,15 @@ export const loginSchema = z.object({
   password: z.string().min(1)
 });
 
+export const verifyLoginSchema = z.object({
+  challenge: z.string().min(10),
+  code: z.string().trim()
+});
+
+export const loginChallengeSchema = z.object({
+  challenge: z.string().min(10)
+});
+
 export const projectSchema = z.object({
   project_name: z.string().min(2).max(160),
   description: z.string().max(5000).optional().nullable(),

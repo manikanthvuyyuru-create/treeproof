@@ -23,25 +23,109 @@ if (mode === "login") {
     document.getElementById("remember-me").checked = true;
   }
 
+  const credentialsBox = document.getElementById("login-credentials");
+  const otpStep = document.getElementById("login-otp-step");
+  const otpInput = document.getElementById("login-otp-input");
+  const verifyOtpBtn = document.getElementById("verify-otp-btn");
+  const resendOtpBtn = document.getElementById("resend-login-otp");
+  const backBtn = document.getElementById("back-to-login");
+  const loginBtn = document.getElementById("login-btn");
+  let loginChallenge = null;
+  let otpResendTimer = null;
+
+  function finishRedirect() {
+    showAlert("Login successful. Redirecting…", "success");
+    const next = new URLSearchParams(window.location.search).get("next");
+    setTimeout(() => { window.location.href = next || "dashboard.html"; }, 400);
+  }
+
+  function enterOtpStep(res) {
+    loginChallenge = res.data.challenge;
+    credentialsBox.style.display = "none";
+    otpStep.style.display = "block";
+    document.getElementById("otp-target").textContent = `A verification code was sent to ${res.data.masked_email || "your registered email"}. Enter it below to finish signing in.`;
+    otpInput.value = "";
+    otpInput.focus();
+    verifyOtpBtn.disabled = false; verifyOtpBtn.textContent = "Verify & Sign in";
+    startOtpCooldown(res.data.resend_after_seconds || 0);
+  }
+
+  function startOtpCooldown(seconds) {
+    if (otpResendTimer) clearInterval(otpResendTimer);
+    let left = Number(seconds || 0);
+    if (left <= 0) { resendOtpBtn.disabled = false; resendOtpBtn.textContent = "Resend code"; return; }
+    resendOtpBtn.disabled = true;
+    resendOtpBtn.textContent = `Resend in ${left}s`;
+    otpResendTimer = setInterval(() => {
+      left--;
+      if (left <= 0) { clearInterval(otpResendTimer); otpResendTimer = null; resendOtpBtn.disabled = false; resendOtpBtn.textContent = "Resend code"; }
+      else resendOtpBtn.textContent = `Resend in ${left}s`;
+    }, 1000);
+  }
+
+  function exitOtpStep() {
+    loginChallenge = null;
+    if (otpResendTimer) { clearInterval(otpResendTimer); otpResendTimer = null; }
+    otpStep.style.display = "none";
+    credentialsBox.style.display = "block";
+    document.getElementById("password").value = "";
+    document.getElementById("password").focus();
+  }
+
+  async function submitLoginOtp() {
+    const code = otpInput.value.trim();
+    if (!/^\d{6}$/.test(code)) { showAlert("Enter the 6-digit code sent to your email."); return; }
+    verifyOtpBtn.disabled = true; verifyOtpBtn.textContent = "Verifying…";
+    try {
+      await api("/auth/verify-login", { method: "POST", body: { challenge: loginChallenge, code } });
+      finishRedirect();
+    } catch (err) {
+      showAlert(esc(formErrorMessage(err)));
+      verifyOtpBtn.disabled = false; verifyOtpBtn.textContent = "Verify & Sign in";
+    }
+  }
+
   document.getElementById("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     alertBox.style.display = "none";
+    if (otpStep.style.display !== "none") { await submitLoginOtp(); return; }
     const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;
     if (!email || !password) { showAlert("Email and password are required."); return; }
-    const btn = document.getElementById("login-btn");
-    btn.disabled = true; btn.textContent = "Signing in…";
+    loginBtn.disabled = true; loginBtn.textContent = "Signing in…";
     try {
       if (document.getElementById("remember-me").checked) localStorage.setItem("tp_remember_email", email);
       else localStorage.removeItem("tp_remember_email");
-      await api("/auth/login", { method: "POST", body: { email, password } });
-      showAlert("Login successful. Redirecting…", "success");
-      const next = new URLSearchParams(window.location.search).get("next");
-      setTimeout(() => { window.location.href = next || "dashboard.html"; }, 400);
+      const r = await api("/auth/login", { method: "POST", body: { email, password } });
+      if (r?.data?.requires_otp) {
+        loginBtn.disabled = false; loginBtn.textContent = "Login";
+        enterOtpStep(r);
+        showAlert(esc(r.message || "Verification code sent to your email."), "success");
+        return;
+      }
+      finishRedirect();
     } catch (err) {
       showAlert(esc(formErrorMessage(err)));
-      btn.disabled = false; btn.textContent = "Login";
+      loginBtn.disabled = false; loginBtn.textContent = "Login";
     }
+  });
+
+  resendOtpBtn.addEventListener("click", async () => {
+    if (!loginChallenge || resendOtpBtn.disabled) return;
+    resendOtpBtn.disabled = true; resendOtpBtn.textContent = "Sending…";
+    try {
+      const r = await api("/auth/resend-login-code", { method: "POST", body: { challenge: loginChallenge } });
+      showAlert(esc(r.message || "Verification code sent."), "success");
+      startOtpCooldown(r?.data?.resend_after_seconds || 60);
+    } catch (err) {
+      showAlert(esc(formErrorMessage(err)));
+      resendOtpBtn.disabled = false; resendOtpBtn.textContent = "Resend code";
+    }
+  });
+
+  backBtn.addEventListener("click", () => {
+    alertBox.style.display = "none";
+    exitOtpStep();
   });
 
   // Forgot password flow — honest about email provider configuration

@@ -21,19 +21,35 @@
       <div id="auth-alert" style="display:none" class="alert alert-danger" role="alert"></div>
 
       <form id="login-form" novalidate>
-        <div class="form-group">
-          <label for="email">Email address *</label>
-          <input type="email" id="email" name="email" required autocomplete="email" placeholder="you@example.org">
+        <div id="login-credentials">
+          <div class="form-group">
+            <label for="email">Email address *</label>
+            <input type="email" id="email" name="email" required autocomplete="email" placeholder="you@example.org">
+          </div>
+          <div class="form-group">
+            <label for="password">Password *</label>
+            <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Your password">
+          </div>
+          <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+            <label class="checkbox-label" style="margin:0"><input type="checkbox" id="remember-me"> Remember my email</label>
+            <a href="#" id="forgot-link">Forgot password?</a>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" id="login-btn" style="width:100%">Login</button>
         </div>
-        <div class="form-group">
-          <label for="password">Password *</label>
-          <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Your password">
+
+        <div id="login-otp-step" style="display:none">
+          <p class="muted" style="margin-top:0" id="otp-target"></p>
+          <div class="form-group">
+            <label for="login-otp-input">Login verification code *</label>
+            <input type="text" id="login-otp-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit code">
+            <div class="form-hint">Sent to your email address. Expires in 10 minutes.</div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" id="verify-otp-btn" style="width:100%">Verify &amp; Sign in</button>
+          <div class="flex justify-between items-center mt-3">
+            <button type="button" class="btn btn-sm" id="resend-login-otp">Resend code</button>
+            <button type="button" class="btn btn-sm" id="back-to-login">← Use another account</button>
+          </div>
         </div>
-        <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
-          <label class="checkbox-label" style="margin:0"><input type="checkbox" id="remember-me"> Remember my email</label>
-          <a href="#" id="forgot-link">Forgot password?</a>
-        </div>
-        <button type="submit" class="btn btn-primary btn-lg" id="login-btn" style="width:100%">Login</button>
       </form>
 
       <p style="text-align:center;margin:20px 0 0" class="muted">Don't have an account? <a href="register.html">Register</a></p>

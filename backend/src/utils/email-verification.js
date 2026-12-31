@@ -21,7 +21,7 @@ export async function issueEmailCode(rawEmail, purpose) {
   if (!emailVerificationRequired()) {
     throw httpError("Email verification is not enabled on this server.", 400);
   }
-  if (!["register", "change_email"].includes(purpose)) {
+  if (!["register", "change_email", "login"].includes(purpose)) {
     throw httpError("Invalid verification purpose.", 400);
   }
   const email = String(rawEmail || "").trim().toLowerCase();

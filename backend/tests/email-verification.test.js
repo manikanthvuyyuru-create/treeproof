@@ -13,6 +13,9 @@ function makeClient() {
     return csrf;
   }
   return {
+    async get(url) {
+      return agent.get(url);
+    },
     async post(url, body) {
       if (!csrf) await refreshCsrf();
       const r = await agent.post(url).set("x-csrf-token", csrf).send(body || {});
@@ -38,6 +41,7 @@ beforeAll(() => {
 afterAll(() => {
   setMailTransportOverride(null);
   delete process.env.EMAIL_VERIFICATION_REQUIRED;
+  delete process.env.LOGIN_OTP_REQUIRED;
   delete process.env.SMTP_HOST;
   delete process.env.SMTP_USER;
   delete process.env.SMTP_PASS;
@@ -132,5 +136,62 @@ describe("Email verification codes", () => {
     expect(r.body.data.devToken).toBeUndefined();
     expect(sent.length).toBe(before + 1);
     expect(sent[sent.length - 1].to).toBe("reset-mail@test.local");
+  });
+
+  it("requires a login OTP sent to the user's email before issuing session cookies", async () => {
+    delete process.env.SMTP_HOST; delete process.env.SMTP_USER; delete process.env.SMTP_PASS;
+    const email = "login-otp@test.local";
+    const c = makeClient();
+
+    // Public send-code endpoint must not be usable to spam login codes.
+    const publicLoginCode = await c.post("/api/v1/auth/send-verification-code", { email, purpose: "login" });
+    expect(publicLoginCode.status).toBe(400);
+
+    const regSend = await c.post("/api/v1/auth/send-verification-code", { email, purpose: "register" });
+    expect(regSend.status).toBe(200);
+    const reg = await c.post("/api/v1/auth/register", {
+      full_name: "Login OTP User", email, password: "Password123!", confirm_password: "Password123!",
+      verification_code: codeFrom(email)
+    });
+    expect(reg.status).toBe(201);
+
+    const fresh = makeClient();
+    const login = await fresh.post("/api/v1/auth/login", { email, password: "Password123!" });
+    expect(login.status).toBe(200);
+    expect(login.body.data.requires_otp).toBe(true);
+    expect(login.body.data.challenge).toBeTruthy();
+    expect(login.body.data.csrfToken).toBeUndefined();
+    expect(String(login.headers["set-cookie"] || "")).not.toContain("tp_access=");
+    expect(sent[sent.length - 1].to).toBe(email);
+    expect(sent[sent.length - 1].text).toMatch(/sign in to your TreeProof account/);
+    expect((await fresh.get("/api/v1/auth/me")).status).toBe(401);
+
+    // Resend requires a valid challenge and honours cooldown.
+    const earlyResend = await fresh.post("/api/v1/auth/resend-login-code", { challenge: login.body.data.challenge });
+    expect(earlyResend.status).toBe(429);
+    expect((await fresh.post("/api/v1/auth/resend-login-code", { challenge: "invalid.challenge.token" })).status).toBe(400);
+
+    const challenge = login.body.data.challenge;
+    const code = codeFrom(email);
+    expect((await fresh.post("/api/v1/auth/verify-login", { challenge: "bad.challenge", code })).status).toBe(400);
+    const wrongCode = code === "000000" ? "111111" : "000000";
+    expect((await fresh.post("/api/v1/auth/verify-login", { challenge, code: wrongCode })).status).toBe(400);
+
+    const verified = await fresh.post("/api/v1/auth/verify-login", { challenge, code });
+    expect(verified.status).toBe(200);
+    expect(verified.body.data.user.email).toBe(email);
+    expect(String(verified.headers["set-cookie"] || "")).toContain("tp_access=");
+    expect((await fresh.get("/api/v1/auth/me")).status).toBe(200);
+  });
+
+  it("allows disabling login OTP independently via LOGIN_OTP_REQUIRED=false", async () => {
+    process.env.LOGIN_OTP_REQUIRED = "false";
+    const fresh = makeClient();
+    const login = await fresh.post("/api/v1/auth/login", { email: "login-otp@test.local", password: "Password123!" });
+    expect(login.status).toBe(200);
+    expect(login.body.data.requires_otp).toBeUndefined();
+    expect(login.body.data.user.email).toBe("login-otp@test.local");
+    expect((await fresh.get("/api/v1/auth/me")).status).toBe(200);
+    delete process.env.LOGIN_OTP_REQUIRED;
   });
 });

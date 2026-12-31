@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { asyncHandler } from "../middleware/errors.js";
-import { validate, registerSchema, loginSchema } from "../validators/schemas.js";
+import { validate, registerSchema, loginSchema, verifyLoginSchema, loginChallengeSchema } from "../validators/schemas.js";
 import { query } from "../config/db.js";
 import { hashPassword, verifyPassword, signAccessToken, signRefreshToken, verifyRefreshToken, cookieOptions, accessCookieName, refreshCookieName, csrfCookieName, makeCsrfToken, refreshMaxAgeMs, accessMaxAgeMs } from "../utils/auth.js";
 import { ok, fail } from "../utils/response.js";
 import { requireAuth } from "../middleware/auth.js";
-import { emailVerificationRequired, emailDeliveryConfigured, sendEmail } from "../utils/email.js";
+import { emailVerificationRequired, loginOtpRequired, emailDeliveryConfigured, sendEmail } from "../utils/email.js";
 import { issueEmailCode, consumeEmailCode } from "../utils/email-verification.js";
 import crypto from "crypto";
+import jwt from "jsonwebtoken";
 
 const router = Router();
 
@@ -24,12 +25,69 @@ function publicUser(u) {
   return { user_id: u.user_id, full_name: u.full_name, email: u.email, phone: u.phone, role: u.role, profile_image: u.profile_image, created_at: u.created_at, preferences: u.preferences || {}, is_active: u.is_active !== false };
 }
 
+function maskedEmail(email) {
+  const [local, domain] = String(email || "").split("@");
+  if (!domain || local.length < 2) return email;
+  return `${local[0]}${"•".repeat(Math.min(local.length - 1, 4))}${local[local.length - 1]}@${domain}`;
+}
+
+function signLoginChallenge(userId) {
+  const secret = process.env.JWT_REFRESH_SECRET;
+  if (!secret) throw new Error("JWT_REFRESH_SECRET not configured");
+  return jwt.sign({ sub: userId, purpose: "login_otp" }, secret, { expiresIn: "10m" });
+}
+
+function verifyLoginChallenge(token) {
+  const secret = process.env.JWT_REFRESH_SECRET;
+  if (!secret) throw new Error("JWT_REFRESH_SECRET not configured");
+  const payload = jwt.verify(token, secret);
+  if (!payload || payload.purpose !== "login_otp" || !payload.sub) {
+    const err = new Error("Invalid login challenge.");
+    err.status = 400;
+    throw err;
+  }
+  return payload;
+}
+
+async function issueLoginSession(res, user) {
+  const access = signAccessToken({ sub: user.user_id, role: user.role });
+  const refresh = signRefreshToken({ sub: user.user_id, role: user.role, jti: crypto.randomUUID() });
+  const refreshHash = crypto.createHash("sha256").update(refresh).digest("hex");
+  await query("INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1,$2, NOW() + ($3 || ' days')::interval)",
+    [user.user_id, refreshHash, String(Number(process.env.JWT_REFRESH_TTL_DAYS || 7))]);
+  const csrf = setAuthCookies(res, access, refresh);
+  await query(`INSERT INTO activity_logs (user_id, entity_type, entity_id, action, description) VALUES ($1,'USER',$2,'LOGIN','User logged in')`, [user.user_id, user.user_id]);
+  return { user: publicUser(user), csrfToken: csrf };
+}
+
+async function startLoginOtp(res, user) {
+  const challenge = signLoginChallenge(user.user_id);
+  try {
+    const data = await issueEmailCode(user.email, "login");
+    return ok(res, {
+      requires_otp: true, challenge, masked_email: maskedEmail(user.email),
+      resend_after_seconds: data.resend_after_seconds
+    }, `Verification code sent to ${user.email}`);
+  } catch (err) {
+    // A code was just issued (resend cooldown): password was already verified, so
+    // let the user continue with the code already in their inbox or resend shortly.
+    if (err.status === 429) {
+      return ok(res, { requires_otp: true, challenge, masked_email: maskedEmail(user.email), resend_after_seconds: 60 },
+        err.message);
+    }
+    throw err;
+  }
+}
+
 router.get("/verification-config", (req, res) => {
-  return ok(res, { required: emailVerificationRequired(), deliveryConfigured: emailDeliveryConfigured() });
+  return ok(res, { required: emailVerificationRequired(), loginOtpRequired: loginOtpRequired(), deliveryConfigured: emailDeliveryConfigured() });
 });
 
 router.post("/send-verification-code", asyncHandler(async (req, res) => {
   const { email, purpose } = req.body || {};
+  if (!["register", "change_email"].includes(purpose)) {
+    return fail(res, "Invalid verification purpose for this endpoint.", 400);
+  }
   const data = await issueEmailCode(email, purpose);
   return ok(res, data, `Verification code sent to ${String(email).trim().toLowerCase()}`);
 }));
@@ -66,14 +124,32 @@ router.post("/login", validate(loginSchema), asyncHandler(async (req, res) => {
   if (!user.is_active) return fail(res, "Account is disabled", 403);
   const match = await verifyPassword(password, user.password_hash);
   if (!match) return fail(res, "Invalid email or password", 401);
-  const access = signAccessToken({ sub: user.user_id, role: user.role });
-  const refresh = signRefreshToken({ sub: user.user_id, role: user.role, jti: crypto.randomUUID() });
-  const refreshHash = crypto.createHash("sha256").update(refresh).digest("hex");
-  await query("INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1,$2, NOW() + ($3 || ' days')::interval)",
-    [user.user_id, refreshHash, String(Number(process.env.JWT_REFRESH_TTL_DAYS || 7))]);
-  const csrf = setAuthCookies(res, access, refresh);
-  await query(`INSERT INTO activity_logs (user_id, entity_type, entity_id, action, description) VALUES ($1,'USER',$2,'LOGIN','User logged in')`, [user.user_id, user.user_id]);
-  return ok(res, { user: publicUser(user), csrfToken: csrf }, "Login successful");
+  if (loginOtpRequired()) {
+    return startLoginOtp(res, user);
+  }
+  const session = await issueLoginSession(res, user);
+  return ok(res, session, "Login successful");
+}));
+
+router.post("/verify-login", validate(verifyLoginSchema), asyncHandler(async (req, res) => {
+  let payload;
+  try { payload = verifyLoginChallenge(req.body.challenge); }
+  catch { return fail(res, "Login session expired or invalid. Please sign in again.", 400); }
+  const r = await query("SELECT * FROM users WHERE user_id=$1", [payload.sub]);
+  if (r.rowCount === 0 || !r.rows[0].is_active) return fail(res, "Account invalid", 401);
+  await consumeEmailCode(r.rows[0].email, req.body.code, "login");
+  const session = await issueLoginSession(res, r.rows[0]);
+  return ok(res, session, "Login successful");
+}));
+
+router.post("/resend-login-code", validate(loginChallengeSchema), asyncHandler(async (req, res) => {
+  let payload;
+  try { payload = verifyLoginChallenge(req.body.challenge); }
+  catch { return fail(res, "Login session expired. Please sign in again.", 400); }
+  const r = await query("SELECT user_id, email, is_active FROM users WHERE user_id=$1", [payload.sub]);
+  if (r.rowCount === 0 || !r.rows[0].is_active) return fail(res, "Account invalid", 401);
+  const data = await issueEmailCode(r.rows[0].email, "login");
+  return ok(res, data, `Verification code sent to ${r.rows[0].email}`);
 }));
 
 router.post("/logout", asyncHandler(async (req, res) => {

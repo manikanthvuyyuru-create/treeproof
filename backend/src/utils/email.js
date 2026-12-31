@@ -17,6 +17,12 @@ export function emailVerificationRequired() {
   return emailDeliveryConfigured();
 }
 
+export function loginOtpRequired() {
+  if (process.env.LOGIN_OTP_REQUIRED === "false") return false;
+  if (process.env.LOGIN_OTP_REQUIRED === "true") return true;
+  return emailVerificationRequired();
+}
+
 export async function sendEmail({ to, subject, text, html }) {
   if (transportOverride) return transportOverride({ to, subject, text, html });
   if (!emailDeliveryConfigured()) {
@@ -44,7 +50,11 @@ export async function sendEmail({ to, subject, text, html }) {
 }
 
 export async function sendVerificationCodeEmail(to, code, purpose) {
-  const action = purpose === "change_email" ? "change your TreeProof login email" : "create your TreeProof account";
+  const action = purpose === "change_email"
+    ? "change your TreeProof login email"
+    : purpose === "login"
+      ? "sign in to your TreeProof account"
+      : "create your TreeProof account";
   return sendEmail({
     to,
     subject: "Your TreeProof verification code",
